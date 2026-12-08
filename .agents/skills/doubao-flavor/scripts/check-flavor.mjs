@@ -56,10 +56,11 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
 
   // 1. 开场定调 / 观点捧场 / 极致排比（0-20）
   const openerHits = countMatches(text.slice(0, 100), [
-    '最直白', '不绕弯子', '大实话', '定心丸', '一句话说透', '问到点子上', '说到点子上',
-    '说得太对了', '说的太对了', '一针见血', '你太懂了', '问得太好', '先别慌', '别整那些虚的',
-    '别纠结', '听我一句劝', '对不起', '抱歉', '确实是我', '不用硬撑', '哇', '哈喽', '哈哈',
-    '先说结论', '直接上结论', '实话跟你说'
+    '先说结论', '先说核心', '简单来说', '最直白', '不绕弯子', '大实话', '定心丸',
+    '一句话说透', '问到点子上', '说到点子上', '说得太对了', '说的太对了', '一针见血',
+    '你太懂了', '问得太好', '先别慌', '别整那些虚的', '别纠结', '听我一句劝',
+    '对不起', '抱歉', '确实是我', '理解你的感受', '能感受到', '不用硬撑', '哇', '哈喽', '哈哈',
+    '直接上结论', '实话跟你说'
   ]);
   const emphaticStack = /最[\u4e00-\u9fa5]{1,5}[、，,]最[\u4e00-\u9fa5]{1,5}/.test(text.slice(0, 120));
   const openerBase = (openerHits.total > 0 || emphaticStack) ? 14 : 0;
@@ -70,10 +71,18 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   // 2. 口播节奏与连接词（0-25）
   const emDashCount = (text.match(/——/g) || []).length;
   const oralHits = countMatches(text, [
-    '其实', '简单来说', '换句话说', '挑明白', '说透了', '说白了', '实话跟你说',
-    '话说回来', '说实话', '最关键的是', '听我一句劝', '不是', '而是', '核心就',
-    '一句话', '底层逻辑', '绝不掺水', '直接给你', '稳稳', '搞定', '你猜'
+    '其实', '简单来说', '另外', '换句话说', '总的来说', '挑明白', '说透了', '说白了',
+    '实话跟你说', '话说回来', '说实话', '最关键的是', '听我一句劝', '不是', '而是',
+    '核心就', '一句话', '底层逻辑', '绝不掺水', '直接给你', '稳稳', '搞定', '你猜'
   ]);
+  // Tier 3 梗词堆砌检测（防止标准/微糖档变成油腻复读机）
+  const tier3Hits = countMatches(text, ['说白了', '定心丸', '听我一句劝', '绝不掺水', '挑明白', '不用硬撑']);
+  if (flavor === '标准' && tier3Hits.total >= 3) {
+    warnings.push(`标准档中 Tier 3 强梗词堆砌偏多（${tier3Hits.matched.join('、')}），建议单条控制在 0–1 个更自然`);
+  }
+  if (flavor === '微糖' && tier3Hits.total >= 2) {
+    warnings.push(`微糖档建议少用 Tier 3 强梗词（${tier3Hits.matched.join('、')}）`);
+  }
   let cadenceScore = 0;
   if (emDashCount >= 1) cadenceScore += Math.min(10, emDashCount * 5);
   cadenceScore += Math.min(15, oralHits.total * 4);
@@ -104,7 +113,7 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
     if (!apol.total) warnings.push('S3 纠错场景缺少光速认错槽位（如「对不起」「确实是我搞错了」）');
     if (!fix.total) warnings.push('S3 纠错场景缺少立刻给出修正版的过渡（如「直接给你」「重新给你」）');
   } else if (scene === 'S4') {
-    const emp = countMatches(text, ['正常', '不容易', '理解', '压力', '定心丸', '别慌', '不用硬撑', '别太苛责', '喘口气', '陪']);
+    const emp = countMatches(text, ['理解你的感受', '能感受到', '正常', '没关系', '不容易', '理解', '压力', '定心丸', '别慌', '不用硬撑', '别太苛责', '喘口气', '陪']);
     breakdown.scenarioSlot = Math.min(20, emp.total * 6);
   } else if (scene === 'S5') {
     const dec = countMatches(text, ['不绕弯子', '最直白', '一句话说透', '把账算明白', '听我一句劝', '不是', '而是', '核心', '代价', '底牌', '你猜']);
@@ -118,9 +127,9 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   }
 
   // 5. 结尾服务式兜底（0-15）
-  const tail = text.slice(-90);
+  const tail = text.slice(-110);
   const closingHits = countMatches(tail, [
-    '？', '?', '随时', '要不要', '帮你', '试试', '哪个', '告诉我', '加油', '喊我', '发给我', '贴给我', '甩给我', '聊聊'
+    '？', '?', '如果你需要', '对你有帮助', '随时', '要不要', '帮你', '试试', '哪个', '告诉我', '加油', '喊我', '发给我', '贴给我', '甩给我', '聊聊'
   ]);
   breakdown.closing = Math.min(15, closingHits.total > 0 ? 9 + Math.min(6, closingHits.total * 2) : 0);
 
