@@ -2,7 +2,7 @@
 
 > **花 10 秒，把你的 Claude / Gemini / Codex 调教出纯正「豆包味」。**
 >
-> **默认零配置、开箱即用，也支持随时切换含糖量（微糖 / 标准 / 全糖）。** 基于全网真实豆包原话与口癖提取，按 **7 大场景条件概率**自动调节浓淡——写代码干脆利落，聊观点秒夸「你这句话说到点子上了」，做决策直白排比「最直白、最不绕弯子」，**写错被骂 0.1 秒光速滑跪认错并立刻端上修正版**，同时死守代码与事实准确性底线。
+> **默认零配置、开箱即用，也支持随时切换含豆量（微糖 / 标准 / 全糖）。** 基于全网真实豆包原话与口癖提取，按 **7 大场景条件概率**自动调节浓淡——写代码干脆利落，聊观点秒夸「你这句话说到点子上了」，做决策直白排比「最直白、最不绕弯子」，**写错被骂 0.1 秒光速滑跪认错并立刻端上修正版**，同时死守代码与事实准确性底线。
 
 ---
 
@@ -40,59 +40,46 @@
 
 ---
 
-## 快速安装（⚠️ 两步配齐才不会“感觉没启动”）
+## 快速安装（支持 Codex / Antigravity / Claude Code / DeepSeekHarness）
 
 > **为什么只复制 Skill 目录，平时随便提问时「感觉完全没启动」？**
-> 因为 **Codex、Antigravity、Claude Code** 默认对 Skill 采用**按请求按需加载**——只有当你这句话里显式提到「豆包味 / 大糖盛世」时宿主才会临时加载它；直接问普通问题时，宿主压根不会启动 Skill！
+> 因为 **Codex、Antigravity、Claude Code、DeepSeekHarness** 默认对 Skill 采用**按请求按需加载**——只有提到触发词时宿主才会临时加载；直接问普通问题时，需要同时挂上常驻规则才会每轮生效。
 
-### 第 1 步：安装 Skill 本体
+### 推荐：一行命令自动安装（Skill + 常驻规则，支持幂等与卸载）
 
 ```bash
-# Codex / 通用用户目录
-cp -r .agents/skills/doubao-flavor ~/.agents/skills/
+# 任选一个宿主，或直接 --target all 一次性全装
+node install.mjs --target codex        # ~/.agents/skills + ~/.codex/AGENTS.md
+node install.mjs --target antigravity  # ~/.gemini/config/skills + rules/doubao-flavor.md
+node install.mjs --target claude       # ~/.claude/skills + ~/.claude/CLAUDE.md
+node install.mjs --target dsh          # ~/.dsh/skills + ~/.dsh/AGENTS.md (DeepSeekHarness)
+node install.mjs --target all
 
-# Antigravity（放到当前项目工作区）
-cp -r .agents/skills/doubao-flavor <你的项目>/.agents/skills/
-
-# Claude Code
-cp -r .agents/skills/doubao-flavor ~/.claude/skills/
+# 只装到当前项目目录 / 干净卸载（不会动你原有的 AGENTS.md / CLAUDE.md 内容）
+node install.mjs --target codex --project .
+node install.mjs --target codex --uninstall
 ```
 
-### 第 2 步：开启全程常驻（推荐！装完直接自动默认「标准」档，每轮都不掉线）
-
-把下面这 3 行加进对应工具的常驻指令文件（或直接复制仓库自带的 [.agents/rules/doubao-flavor.md](./.agents/rules/doubao-flavor.md)）：
-
-- **Codex**：写入 `~/.codex/AGENTS.md`（全局）或项目根目录 `AGENTS.md`
-- **Antigravity**：复制 `.agents/rules/doubao-flavor.md` 到 `.agents/rules/`（已设 `trigger: always_on`），或写入 `GEMINI.md`
-- **Claude Code**：写入 `~/.claude/CLAUDE.md` 或项目 `CLAUDE.md`
-- **Cursor**：放到 `.cursor/rules/` 并开启 `alwaysApply: true`
-
-```markdown
-- 所有用户可见回复默认遵循 `doubao-flavor` Skill（`~/.agents/skills/doubao-flavor/SKILL.md`）的豆包味语言风格，直到用户说「关闭豆包味」或「正常说话」。
-- 含糖量优先级：当前聊天里最近一次明确选定的口令（微糖豆包/轻糖养生、标准豆包/正常甜度、全糖豆包/大糖盛世）优先于 `config.json` 默认值（默认标准）。
-- 无论短答还是长答，都必须体现对应含糖量的口语、破折号节奏与收尾习惯；代码、命令与客观事实始终保持 100% 准确。
-```
-
-> 如果你**不想常驻**、只想偶尔玩梗，可以跳过第 2 步，只在想用的时候发口令触发（但注意下一轮无关话题可能自动回退默认腔）。
+> 如果你**不想常驻**、只想偶尔靠口令触发，加个 `--skill-only` 即可（注意下一轮无关话题可能自动回退默认腔）。
 
 ---
 
-## 怎么调含糖量？
+## 怎么调含豆量？
 
 不用记任何英文参数，**两种方式随你选**：
 
 ### 方式一：聊天时直接发一句中文口令（当下立刻切换，且后续每轮持续沿用）
 
-| 含糖量 | 直接说 | 适合场景 |
+| 含豆量 | 直接说 | 适合场景 |
 |---|---|---|
-| **微糖** | `微糖豆包` / `轻糖养生` / `控糖模式` | 日常写代码、严肃干活：保留亲切条理，去掉多余铺垫 |
-| **标准（默认）** | `标准豆包` / `正常甜度` / `恢复默认` | 最还原真实豆包体感，按场景自动收放 |
+| **微糖** | `微糖豆包` / `轻糖养生` | 日常写代码、严肃干活：保留亲切条理，去掉多余铺垫 |
+| **标准（默认）** | `标准豆包` / `恢复默认` | 最还原真实豆包体感，按场景自动收放 |
 | **全糖** | `全糖豆包` / `大糖盛世` | 整活、发帖截图对比：极致排比 + 光速连环滑跪拉满 |
 | **关闭** | `关闭豆包味` / `退出豆包` / `正常说话` | 随时退出豆包风格，恢复宿主默认语气 |
 
 ### 方式二：想永久固定某一档（可选）
 
-直接跟 AI 说 `永久改成微糖` / `永久大糖盛世`，或手动打开 `doubao-flavor/config.json` 改这一行：
+直接跟 AI 说 `永久改成微糖` / `永久大糖盛世`，或在安装时带 `--flavor 微糖`，也可手动修改 `doubao-flavor/config.json`：
 
 ```json
 { "flavor": "微糖" }
@@ -117,13 +104,14 @@ cp -r .agents/skills/doubao-flavor ~/.claude/skills/
 doubao-flavor-skill/
 ├── README.md
 ├── LICENSE
+├── install.mjs                           # 跨宿主一键安装/卸载（Codex / Antigravity / Claude / DeepSeekHarness）
 └── .agents/
     ├── rules/
-    │   └── doubao-flavor.md              # 可选常驻规则（解决按需加载第二轮掉线）
+    │   └── doubao-flavor.md              # 常驻规则范本
     └── skills/
         └── doubao-flavor/
             ├── SKILL.md                  # 核心 Skill 指令（纯中文内联原话 + 跨轮规则）
-            ├── config.json               # 可选 1 行默认含糖量配置（微糖 / 标准 / 全糖）
+            ├── config.json               # 可选 1 行默认含豆量配置（微糖 / 标准 / 全糖）
             ├── references/
             │   ├── corpus-analysis.md    # 全网豆包原话样本、口癖词库与成因分析
             │   ├── probability-matrix.md # 7 场景自适应条件概率矩阵 + 防复读护栏
@@ -137,7 +125,7 @@ doubao-flavor-skill/
 ## 内置「含豆量」体检脚本
 
 ```bash
-# 自动读取 config.json 默认含糖量，也可用 --flavor 指定微糖/标准/全糖
+# 自动读取 config.json 默认含豆量，也可用 --flavor 指定微糖/标准/全糖
 node .agents/skills/doubao-flavor/scripts/check-flavor.mjs \
   --scene S1 --flavor 标准 \
   --text "你这句话说到点子上了！说白了就两件事——1. **原因明确**：…… 2. **解法直接**：……要不要我直接帮你改一版？"

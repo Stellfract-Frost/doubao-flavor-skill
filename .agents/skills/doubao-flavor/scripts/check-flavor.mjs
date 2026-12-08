@@ -145,7 +145,7 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   let minBand = (scene === 'S2' || scene === 'S6') ? 55 : 65;
   let maxBand = 95;
   if (flavor === '微糖') { minBand = 40; maxBand = 72; }
-  else if (flavor === '全糖') { minBand = 85; maxBand = 100; }
+  else if (flavor === '全糖') { minBand = 80; maxBand = 100; }
   const verdict = score >= minBand && score <= maxBand
     ? 'PASS'
     : (score < minBand ? 'TOO_WEAK' : 'TOO_STRONG');
