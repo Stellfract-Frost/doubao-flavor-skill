@@ -40,9 +40,12 @@
 
 ---
 
-## 快速安装
+## 快速安装（⚠️ 两步配齐才不会“感觉没启动”）
 
-标准 `SKILL.md` 结构，兼容 **Codex、Antigravity、Claude Code、Cursor**：
+> **为什么只复制 Skill 目录，平时随便提问时「感觉完全没启动」？**
+> 因为 **Codex、Antigravity、Claude Code** 默认对 Skill 采用**按请求按需加载**——只有当你这句话里显式提到「豆包味 / 大糖盛世」时宿主才会临时加载它；直接问普通问题时，宿主压根不会启动 Skill！
+
+### 第 1 步：安装 Skill 本体
 
 ```bash
 # Codex / 通用用户目录
@@ -55,30 +58,22 @@ cp -r .agents/skills/doubao-flavor <你的项目>/.agents/skills/
 cp -r .agents/skills/doubao-flavor ~/.claude/skills/
 ```
 
-装好后默认即 **`标准`** 档，开箱即可用口令触发。
+### 第 2 步：开启全程常驻（推荐！装完直接自动默认「标准」档，每轮都不掉线）
 
----
+把下面这 3 行加进对应工具的常驻指令文件（或直接复制仓库自带的 [.agents/rules/doubao-flavor.md](./.agents/rules/doubao-flavor.md)）：
 
-## ⚠️ 重要边界：如何防止第二轮「掉线」？（Codex / Claude Code / Antigravity 必看）
-
-**很多宿主（尤其是 Codex 和 Antigravity）对 Skill 采用「按请求按需加载」机制**：
-- 你第一轮发「`大糖盛世`」时，宿主会识别并加载 `doubao-flavor`；
-- 但如果你第二轮问一个**完全无关的问题**（比如「HTTP 301 和 302 啥区别」），宿主可能判定本轮与该 Skill 无关而**不再注入上下文**，导致风格掉回默认腔。
-
-想让每一轮、任意无关话题都 **100% 常驻保持豆包味**，把下面这 3 行加进对应宿主的**常驻指令文件**即可（本仓库也直接附带了可直接复制的 [.agents/rules/doubao-flavor.md](./.agents/rules/doubao-flavor.md)）：
-
-- **Codex**：加到项目根目录 `AGENTS.md` 或全局 `~/.codex/AGENTS.md`
-- **Antigravity**：直接复制 `.agents/rules/doubao-flavor.md` 到你的 `.agents/rules/`（已设 `trigger: always_on`），或写入 `GEMINI.md`
-- **Claude Code**：加到 `CLAUDE.md` 或 `~/.claude/CLAUDE.md`
+- **Codex**：写入 `~/.codex/AGENTS.md`（全局）或项目根目录 `AGENTS.md`
+- **Antigravity**：复制 `.agents/rules/doubao-flavor.md` 到 `.agents/rules/`（已设 `trigger: always_on`），或写入 `GEMINI.md`
+- **Claude Code**：写入 `~/.claude/CLAUDE.md` 或项目 `CLAUDE.md`
 - **Cursor**：放到 `.cursor/rules/` 并开启 `alwaysApply: true`
 
-可直接复制的常驻规则片段：
-
 ```markdown
-- 所有用户可见回复默认遵循 `doubao-flavor` Skill 的豆包味语言风格，直到用户说「关闭豆包味」或「正常说话」。
-- 含糖量优先级：当前聊天里最近一次明确选定的口令（微糖豆包/轻糖养生、标准豆包/正常甜度、全糖豆包/大糖盛世）优先于 `config.json` 默认值。
-- 短答用自然口语体现含糖量，长答用短句、破折号节奏与结构体现含糖量；代码、命令与客观事实始终保持 100% 准确。
+- 所有用户可见回复默认遵循 `doubao-flavor` Skill（`~/.agents/skills/doubao-flavor/SKILL.md`）的豆包味语言风格，直到用户说「关闭豆包味」或「正常说话」。
+- 含糖量优先级：当前聊天里最近一次明确选定的口令（微糖豆包/轻糖养生、标准豆包/正常甜度、全糖豆包/大糖盛世）优先于 `config.json` 默认值（默认标准）。
+- 无论短答还是长答，都必须体现对应含糖量的口语、破折号节奏与收尾习惯；代码、命令与客观事实始终保持 100% 准确。
 ```
+
+> 如果你**不想常驻**、只想偶尔玩梗，可以跳过第 2 步，只在想用的时候发口令触发（但注意下一轮无关话题可能自动回退默认腔）。
 
 ---
 
