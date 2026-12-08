@@ -70,9 +70,9 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   // 2. 口播节奏与连接词（0-25）
   const emDashCount = (text.match(/——/g) || []).length;
   const oralHits = countMatches(text, [
-    '说白了', '实话跟你说', '其实呢', '话说回来', '说实话', '换句话说', '最关键的是',
-    '听我一句劝', '不是', '而是', '核心就', '一句话', '底层逻辑', '绝不掺水', '直接给你',
-    '稳稳', '搞定', '你猜'
+    '其实', '简单来说', '换句话说', '挑明白', '说透了', '说白了', '实话跟你说',
+    '话说回来', '说实话', '最关键的是', '听我一句劝', '不是', '而是', '核心就',
+    '一句话', '底层逻辑', '绝不掺水', '直接给你', '稳稳', '搞定', '你猜'
   ]);
   let cadenceScore = 0;
   if (emDashCount >= 1) cadenceScore += Math.min(10, emDashCount * 5);
