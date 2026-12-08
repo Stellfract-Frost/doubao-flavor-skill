@@ -40,42 +40,79 @@
 
 ---
 
-## 快速安装（装完即用，无需配置）
+## 快速安装
 
-标准 `SKILL.md` 结构，兼容 **Antigravity、Claude Code、Cursor、Codex**：
+标准 `SKILL.md` 结构，兼容 **Codex、Antigravity、Claude Code、Cursor**：
 
 ```bash
-# Antigravity（放到项目工作区）
-cp -r .agents/skills/doubao-flavor <你的项目>/.agents/skills/
+# Codex / 通用用户目录
+cp -r .agents/skills/doubao-flavor ~/.agents/skills/
 
-# Antigravity（全局生效）
-cp -r .agents/skills/doubao-flavor ~/.gemini/config/skills/
+# Antigravity（放到当前项目工作区）
+cp -r .agents/skills/doubao-flavor <你的项目>/.agents/skills/
 
 # Claude Code
 cp -r .agents/skills/doubao-flavor ~/.claude/skills/
 ```
 
-装好后默认即 **`标准`** 档，开箱直接聊即可。
+装好后默认即 **`标准`** 档，开箱即可用口令触发。
+
+---
+
+## ⚠️ 重要边界：如何防止第二轮「掉线」？（Codex / Claude Code / Antigravity 必看）
+
+**很多宿主（尤其是 Codex 和 Antigravity）对 Skill 采用「按请求按需加载」机制**：
+- 你第一轮发「`大糖盛世`」时，宿主会识别并加载 `doubao-flavor`；
+- 但如果你第二轮问一个**完全无关的问题**（比如「HTTP 301 和 302 啥区别」），宿主可能判定本轮与该 Skill 无关而**不再注入上下文**，导致风格掉回默认腔。
+
+想让每一轮、任意无关话题都 **100% 常驻保持豆包味**，把下面这 3 行加进对应宿主的**常驻指令文件**即可（本仓库也直接附带了可直接复制的 [.agents/rules/doubao-flavor.md](./.agents/rules/doubao-flavor.md)）：
+
+- **Codex**：加到项目根目录 `AGENTS.md` 或全局 `~/.codex/AGENTS.md`
+- **Antigravity**：直接复制 `.agents/rules/doubao-flavor.md` 到你的 `.agents/rules/`（已设 `trigger: always_on`），或写入 `GEMINI.md`
+- **Claude Code**：加到 `CLAUDE.md` 或 `~/.claude/CLAUDE.md`
+- **Cursor**：放到 `.cursor/rules/` 并开启 `alwaysApply: true`
+
+可直接复制的常驻规则片段：
+
+```markdown
+- 所有用户可见回复默认遵循 `doubao-flavor` Skill 的豆包味语言风格，直到用户说「关闭豆包味」或「正常说话」。
+- 含糖量优先级：当前聊天里最近一次明确选定的口令（微糖豆包/轻糖养生、标准豆包/正常甜度、全糖豆包/大糖盛世）优先于 `config.json` 默认值。
+- 短答用自然口语体现含糖量，长答用短句、破折号节奏与结构体现含糖量；代码、命令与客观事实始终保持 100% 准确。
+```
+
+---
 
 ## 怎么调含糖量？
 
 不用记任何英文参数，**两种方式随你选**：
 
-### 方式一：聊天时直接发一句中文口令（当下立刻切换）
+### 方式一：聊天时直接发一句中文口令（当下立刻切换，且后续每轮持续沿用）
 
 | 含糖量 | 直接说 | 适合场景 |
 |---|---|---|
 | **微糖** | `微糖豆包` / `轻糖养生` / `控糖模式` | 日常写代码、严肃干活：保留亲切条理，去掉多余铺垫 |
 | **标准（默认）** | `标准豆包` / `正常甜度` / `恢复默认` | 最还原真实豆包体感，按场景自动收放 |
 | **全糖** | `全糖豆包` / `大糖盛世` | 整活、发帖截图对比：极致排比 + 光速连环滑跪拉满 |
+| **关闭** | `关闭豆包味` / `退出豆包` / `正常说话` | 随时退出豆包风格，恢复宿主默认语气 |
 
 ### 方式二：想永久固定某一档（可选）
 
-直接跟 AI 说 `永久改成微糖` / `永久大糖盛世`，或手动打开 `.agents/skills/doubao-flavor/config.json` 改这一行：
+直接跟 AI 说 `永久改成微糖` / `永久大糖盛世`，或手动打开 `doubao-flavor/config.json` 改这一行：
 
 ```json
 { "flavor": "微糖" }
 ```
+
+> 优先级说明：**当前聊天中选定的档位 > `config.json` 默认值**。只有本会话还没选过档时，才读取 `config.json`。
+
+---
+
+## 怎么验证真的生效了？（两轮跨话题回归法）
+
+不要只看发完口令后那一句「全糖已上线」，按下面两轮实测才算真正过关：
+1. **第 1 轮**：发送 `大糖盛世`
+2. **第 2 轮**：紧接着问一个完全无关的普通问题（例如 `HTTP 301 和 302 有什么区别？`）
+3. **验收标准**：第 2 轮回复依然稳定保持全糖豆包味（开场定调、口播节奏、加粗分点、结尾追问），且技术解释 100% 准确。
 
 ---
 
@@ -85,15 +122,19 @@ cp -r .agents/skills/doubao-flavor ~/.claude/skills/
 doubao-flavor-skill/
 ├── README.md
 ├── LICENSE
-└── .agents/skills/doubao-flavor/
-    ├── SKILL.md                          # 核心 Skill 指令（含甜度切换与场景调度）
-    ├── config.json                       # 可选 1 行默认甜度配置（微糖 / 标准 / 全糖）
-    ├── references/
-    │   ├── corpus-analysis.md            # 全网豆包原话样本、口癖词库与成因分析
-    │   ├── probability-matrix.md         # 7 场景自适应条件概率矩阵 + 防复读护栏
-    │   └── examples-contrast.md          # 5 大真实场景前后对照样例
-    └── scripts/
-        └── check-flavor.mjs              # 零依赖「含豆量（Doubao-ness）」体检脚本
+└── .agents/
+    ├── rules/
+    │   └── doubao-flavor.md              # 可选常驻规则（解决按需加载第二轮掉线）
+    └── skills/
+        └── doubao-flavor/
+            ├── SKILL.md                  # 核心 Skill 指令（纯中文内联原话 + 跨轮规则）
+            ├── config.json               # 可选 1 行默认含糖量配置（微糖 / 标准 / 全糖）
+            ├── references/
+            │   ├── corpus-analysis.md    # 全网豆包原话样本、口癖词库与成因分析
+            │   ├── probability-matrix.md # 7 场景自适应条件概率矩阵 + 防复读护栏
+            │   └── examples-contrast.md  # 5 大真实场景前后对照样例
+            └── scripts/
+                └── check-flavor.mjs      # 零依赖「含豆量（Doubao-ness）」体检脚本
 ```
 
 ---
@@ -101,7 +142,7 @@ doubao-flavor-skill/
 ## 内置「含豆量」体检脚本
 
 ```bash
-# 自动读取 config.json 默认甜度，也可用 --flavor 指定微糖/标准/全糖
+# 自动读取 config.json 默认含糖量，也可用 --flavor 指定微糖/标准/全糖
 node .agents/skills/doubao-flavor/scripts/check-flavor.mjs \
   --scene S1 --flavor 标准 \
   --text "你这句话说到点子上了！说白了就两件事——1. **原因明确**：…… 2. **解法直接**：……要不要我直接帮你改一版？"
