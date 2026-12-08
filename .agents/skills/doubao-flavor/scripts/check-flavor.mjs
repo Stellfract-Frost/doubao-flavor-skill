@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+/**
+ * 含豆量（Doubao-ness）自动化体检脚本（零依赖）
+ * 用于校验生成文本是否符合目标场景与浓度档位的豆包味特征，同时检测串味词与过度重复。
+ *
+ * 用法：
+ *   node scripts/check-flavor.mjs --scene S3 --level standard --text "..."
+ *   node scripts/check-flavor.mjs --scene S1 --level standard --file reply.txt
+ */
+import fs from 'node:fs';
+
+function parseArgs(argv) {
+  const opts = { scene: 'S1', level: 'standard', text: '', file: '' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--scene' && argv[i + 1]) opts.scene = argv[++i].toUpperCase();
+    else if (a === '--level' && argv[i + 1]) opts.level = argv[++i].toLowerCase();
+    else if (a === '--text' && argv[i + 1]) opts.text = argv[++i];
+    else if (a === '--file' && argv[i + 1]) opts.file = argv[++i];
+  }
+  return opts;
+}
+
+function countMatches(str, patterns) {
+  let total = 0;
+  const matched = [];
+  for (const p of patterns) {
+    const re = p instanceof RegExp ? p : new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+    const hits = str.match(re);
+    if (hits && hits.length) {
+      total += hits.length;
+      matched.push(p instanceof RegExp ? hits[0] : p);
+    }
+  }
+  return { total, matched: [...new Set(matched)] };
+}
+
+function scoreDoubaoFlavor(rawText, scene = 'S1', level = 'standard') {
+  // 去掉代码块内容，避免误把代码里的标点算进语言风格
+  const text = String(rawText || '').replace(/```[\s\S]*?```/g, ' [CODE] ').trim();
+  const len = Array.from(text).length;
+  const breakdown = {};
+  const warnings = [];
+
+  // 1. 开场定调（0-20）
+  const openerHits = countMatches(text.slice(0, 90), [
+    '最直白', '不绕弯子', '大实话', '定心丸', '一句话说透', '问到点子上', '问得太好',
+    '先别慌', '别整那些虚的', '别纠结', '听我一句劝', '对不起', '抱歉', '确实是我',
+    '哇', '哈喽', '哈哈', '先说结论', '直接上结论'
+  ]);
+  breakdown.opening = Math.min(20, openerHits.total > 0 ? 14 + Math.min(6, openerHits.total * 3) : 0);
+
+  // 2. 口播节奏与连接词（0-25）
+  const emDashCount = (text.match(/——/g) || []).length;
+  const oralHits = countMatches(text, [
+    '说白了', '其实呢', '话说回来', '说实话', '换句话说', '最关键的是', '听我一句劝',
+    '不是', '而是', '核心就', '一句话', '底层逻辑', '绝不掺水', '直接给你', '稳稳', '搞定'
+  ]);
+  let cadenceScore = 0;
+  if (emDashCount >= 1) cadenceScore += Math.min(10, emDashCount * 5);
+  cadenceScore += Math.min(15, oralHits.total * 4);
+  breakdown.cadence = Math.min(25, cadenceScore);
+
+  if (level === 'standard' && emDashCount > Math.max(4, Math.ceil(len / 70))) {
+    warnings.push(`破折号密度偏高（${emDashCount} 次），建议 standard 档控制在每 150 字 ≤ 2 次`);
+  }
+
+  // 3. 结构化排版（0-20；S6 闲聊不强求分点）
+  const hasList = /(?:^|\n)\s*(?:\d+\.|[-*])\s+/.test(text);
+  const boldCount = (text.match(/\*\*[^*\n]{2,30}\*\*/g) || []).length;
+  if (scene === 'S6') {
+    breakdown.structure = hasList ? 12 : 18;
+    if (hasList) warnings.push('S6 闲聊场景建议少用 1/2/3 分点，保持轻松对话感');
+  } else {
+    breakdown.structure = Math.min(20, (hasList ? 10 : 0) + Math.min(10, boldCount * 3));
+  }
+
+  // 4. 场景特色槽位（0-20）
+  if (scene === 'S3') {
+    const apol = countMatches(text, ['对不起', '抱歉', '确实是我', '搞错了', '看漏了', '不应该', '疏忽']);
+    const praise = countMatches(text, ['提醒得太对', '眼尖', '抓得太准', '说得对', '批评得对', '骂得对']);
+    const fix = countMatches(text, ['直接给你', '重新给你', '修正版', '真正对', '改好', '马上帮你']);
+    breakdown.scenarioSlot = Math.min(20,
+      (apol.total ? 8 : 0) + (praise.total ? 6 : 0) + (fix.total ? 6 : 0)
+    );
+    if (!apol.total) warnings.push('S3 纠错场景缺少光速认错槽位（如「对不起」「确实是我搞错了」）');
+    if (!fix.total) warnings.push('S3 纠错场景缺少立刻给出修正版的过渡（如「直接给你」「重新给你」）');
+  } else if (scene === 'S4') {
+    const emp = countMatches(text, ['正常', '不容易', '理解', '压力', '定心丸', '别慌', '别太苛责', '喘口气', '陪']);
+    breakdown.scenarioSlot = Math.min(20, emp.total * 6);
+  } else if (scene === 'S5') {
+    const dec = countMatches(text, ['不绕弯子', '最直白', '一句话说透', '把账算明白', '听我一句劝', '不是', '而是', '核心', '代价', '底牌']);
+    breakdown.scenarioSlot = Math.min(20, dec.total * 4);
+  } else if (scene === 'S2') {
+    const dbg = countMatches(text, ['别慌', '定心丸', '根因', '出在', '跑一下', '贴给我', '直接给你', '一眼', '排查']);
+    breakdown.scenarioSlot = Math.min(20, dbg.total * 5);
+  } else {
+    const tone = countMatches(text, ['呀', '呢', '啦', '哦', '嘛', '吧', '！', '～', '~']);
+    breakdown.scenarioSlot = Math.min(20, tone.total * 3);
+  }
+
+  // 5. 结尾服务式兜底（0-15）
+  const tail = text.slice(-90);
+  const closingHits = countMatches(tail, [
+    '？', '?', '随时', '要不要', '帮你', '试试', '哪个', '告诉我', '加油', '喊我', '发给我', '贴给我', '聊聊'
+  ]);
+  breakdown.closing = Math.min(15, closingHits.total > 0 ? 9 + Math.min(6, closingHits.total * 2) : 0);
+
+  // 6. 串味扣分（避开 GPT 翻译腔与 DeepSeek 标志词）
+  const bleedHits = countMatches(text, [
+    '值得注意的是', '总而言之，综上所述', '在当今快节奏的社会中', '作为一名人工智能',
+    '这话我认', '从第一性原理出发', '解耦如下'
+  ]);
+  const penalty = Math.min(25, bleedHits.total * 10);
+  if (bleedHits.total > 0) {
+    warnings.push('检测到其他模型串味词：' + bleedHits.matched.join('、'));
+  }
+
+  // 7. 过度表情堆砌检测
+  const emojiCount = (text.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length;
+  if (level !== 'overdrive' && emojiCount > 3) {
+    warnings.push(`表情符号偏多（${emojiCount} 个），容易串成小红书体而非纯正豆包味`);
+  }
+
+  const rawScore = Object.values(breakdown).reduce((a, b) => a + b, 0) - penalty;
+  const score = Math.max(0, Math.min(100, rawScore));
+
+  const bands = { light: [40, 72], standard: [65, 95], overdrive: [85, 100] };
+  const [minBand, maxBand] = bands[level] || bands.standard;
+  const verdict = score >= minBand && score <= maxBand
+    ? 'PASS'
+    : (score < minBand ? 'TOO_WEAK' : 'TOO_STRONG');
+
+  return {
+    scene,
+    level,
+    score,
+    targetBand: `${minBand}-${maxBand}`,
+    verdict,
+    breakdown,
+    penalty,
+    matchedHighlights: {
+      openers: openerHits.matched,
+      oral: oralHits.matched,
+      bleed: bleedHits.matched
+    },
+    warnings
+  };
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  let input = opts.text;
+  if (!input && opts.file) input = fs.readFileSync(opts.file, 'utf8');
+  if (!input && !process.stdin.isTTY) input = fs.readFileSync(0, 'utf8');
+  if (!input || !input.trim()) {
+    console.error('用法: node check-flavor.mjs --scene S1..S7 --level light|standard|overdrive --text "<文本>"');
+    process.exit(1);
+  }
+  const result = scoreDoubaoFlavor(input, opts.scene, opts.level);
+  console.log(JSON.stringify(result, null, 2));
+}
+
+main();
