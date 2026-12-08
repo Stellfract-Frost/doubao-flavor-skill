@@ -62,8 +62,9 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
     '先说结论', '直接上结论', '实话跟你说'
   ]);
   const emphaticStack = /最[\u4e00-\u9fa5]{1,5}[、，,]最[\u4e00-\u9fa5]{1,5}/.test(text.slice(0, 120));
+  const openerBase = (openerHits.total > 0 || emphaticStack) ? 14 : 0;
   breakdown.opening = Math.min(20,
-    (openerHits.total > 0 ? 14 + Math.min(6, openerHits.total * 3) : 0) + (emphaticStack ? 4 : 0)
+    openerBase + Math.min(6, openerHits.total * 3 + (emphaticStack ? 4 : 0))
   );
 
   // 2. 口播节奏与连接词（0-25）
@@ -143,7 +144,7 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   const score = Math.max(0, Math.min(100, rawScore));
 
   let minBand = (scene === 'S2' || scene === 'S6') ? 55 : 65;
-  let maxBand = 95;
+  let maxBand = 100;
   if (flavor === '微糖') { minBand = 40; maxBand = 72; }
   else if (flavor === '全糖') { minBand = 80; maxBand = 100; }
   const verdict = score >= minBand && score <= maxBand
