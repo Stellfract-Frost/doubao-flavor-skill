@@ -5,15 +5,28 @@
  *
  * 用法：
  *   node scripts/check-flavor.mjs --scene S3 --text "..."
- *   node scripts/check-flavor.mjs --scene S1 --file reply.txt
+ *   node scripts/check-flavor.mjs --scene S1 --flavor 微糖 --file reply.txt
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+function readDefaultFlavor() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config.json'), 'utf8'));
+    if (cfg && ['微糖', '标准', '全糖'].includes(cfg.flavor)) return cfg.flavor;
+  } catch {}
+  return '标准';
+}
 
 function parseArgs(argv) {
-  const opts = { scene: 'S1', text: '', file: '' };
+  const opts = { scene: 'S1', flavor: readDefaultFlavor(), text: '', file: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--scene' && argv[i + 1]) opts.scene = argv[++i].toUpperCase();
+    else if (a === '--flavor' && argv[i + 1]) opts.flavor = argv[++i];
     else if (a === '--text' && argv[i + 1]) opts.text = argv[++i];
     else if (a === '--file' && argv[i + 1]) opts.file = argv[++i];
   }
@@ -34,7 +47,7 @@ function countMatches(str, patterns) {
   return { total, matched: [...new Set(matched)] };
 }
 
-function scoreDoubaoFlavor(rawText, scene = 'S1') {
+function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   // 剔除代码块内容，避免误将代码语法符号计入语言风格
   const text = String(rawText || '').replace(/```[\s\S]*?```/g, ' [CODE] ').trim();
   const len = Array.from(text).length;
@@ -129,15 +142,17 @@ function scoreDoubaoFlavor(rawText, scene = 'S1') {
   const rawScore = Object.values(breakdown).reduce((a, b) => a + b, 0) - penalty;
   const score = Math.max(0, Math.min(100, rawScore));
 
-  // S2 写码与 S6 闲聊允许更克制的自然分数（≥ 55）；其余场景目标 65–95
-  const minBand = (scene === 'S2' || scene === 'S6') ? 55 : 65;
-  const maxBand = 95;
+  let minBand = (scene === 'S2' || scene === 'S6') ? 55 : 65;
+  let maxBand = 95;
+  if (flavor === '微糖') { minBand = 40; maxBand = 72; }
+  else if (flavor === '全糖') { minBand = 85; maxBand = 100; }
   const verdict = score >= minBand && score <= maxBand
     ? 'PASS'
     : (score < minBand ? 'TOO_WEAK' : 'TOO_STRONG');
 
   return {
     scene,
+    flavor,
     score,
     targetBand: `${minBand}-${maxBand}`,
     verdict,
@@ -159,10 +174,10 @@ function main() {
   if (!input && opts.file) input = fs.readFileSync(opts.file, 'utf8');
   if (!input && !process.stdin.isTTY) input = fs.readFileSync(0, 'utf8');
   if (!input || !input.trim()) {
-    console.error('用法: node check-flavor.mjs --scene S1..S7 --text "<文本>"');
+    console.error('用法: node check-flavor.mjs --scene S1..S7 [--flavor 微糖|标准|全糖] --text "<文本>"');
     process.exit(1);
   }
-  const result = scoreDoubaoFlavor(input, opts.scene);
+  const result = scoreDoubaoFlavor(input, opts.scene, opts.flavor);
   console.log(JSON.stringify(result, null, 2));
 }
 
