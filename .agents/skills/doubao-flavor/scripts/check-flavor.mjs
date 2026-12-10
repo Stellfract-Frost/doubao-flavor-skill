@@ -73,14 +73,17 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   const oralHits = countMatches(text, [
     '其实', '简单来说', '另外', '换句话说', '总的来说', '挑明白', '说透了', '说白了',
     '实话跟你说', '话说回来', '说实话', '最关键的是', '听我一句劝', '不是', '而是',
-    '核心就', '一句话', '底层逻辑', '绝不掺水', '直接给你', '稳稳', '搞定', '你猜'
+    '核心就', '一句话', '绝不掺水', '直接给你', '搞定', '你猜'
   ]);
   // Tier 3 梗词堆砌检测（防止标准/微糖档变成油腻复读机）
   const tier3Hits = countMatches(text, ['说白了', '定心丸', '听我一句劝', '绝不掺水', '挑明白', '不用硬撑']);
-  if (flavor === '标准' && tier3Hits.total >= 3) {
+  let tier3Penalty = 0;
+  if (flavor === '标准' && tier3Hits.total >= 2) {
+    tier3Penalty = 15;
     warnings.push(`标准档中 Tier 3 强梗词堆砌偏多（${tier3Hits.matched.join('、')}），建议单条控制在 0–1 个更自然`);
   }
   if (flavor === '微糖' && tier3Hits.total >= 2) {
+    tier3Penalty = 15;
     warnings.push(`微糖档建议少用 Tier 3 强梗词（${tier3Hits.matched.join('、')}）`);
   }
   let cadenceScore = 0;
@@ -133,14 +136,21 @@ function scoreDoubaoFlavor(rawText, scene = 'S1', flavor = '标准') {
   ]);
   breakdown.closing = Math.min(15, closingHits.total > 0 ? 9 + Math.min(6, closingHits.total * 2) : 0);
 
-  // 6. 串味扣分（避开 GPT 翻译腔与 DeepSeek 标志词）
+  // 6. 串味与泄分扣分（重点清剿 GPT 梗图套路与大肥鱼/DeepSeek 鱼八股）
   const bleedHits = countMatches(text, [
-    '值得注意的是', '总而言之，综上所述', '在当今快节奏的社会中', '作为一名人工智能',
-    '这话我认', '从第一性原理出发', '解耦如下', '咱们把话说透'
+    '总而言之', '综上所述', '值得注意的是', '毫无疑问', '在当今快节奏的社会中',
+    '作为一名人工智能', '扮演着至关重要的角色', '独特的视角', '你很敏锐', '极其深刻',
+    '这话我认', '这个我认', '这话我记下了', '这个我记下了', '这句接住了', '稳稳接住',
+    '比刚才稳', '比之前的都重', '你自己掂量', '从第一性原理出发', '解耦如下', '底层逻辑',
+    '咱们把话说透', /不仅仅?是[^，。！？\n]{1,16}[，,]?\s*更是/, /你以为[^，。！？\n]{1,16}[，,]?\s*其实/, /看似[^，。！？\n]{1,16}[，,]?\s*实则/
   ]);
-  const penalty = Math.min(25, bleedHits.total * 10);
+  const leakHits = countMatches(text, ['隐式自评', '内部自评', '自评：', '≥ 75', '及格线 75']);
+  const penalty = Math.min(40, bleedHits.total * 15) + tier3Penalty + (leakHits.total > 0 ? 100 : 0);
   if (bleedHits.total > 0) {
-    warnings.push('检测到其他模型串味词：' + bleedHits.matched.join('、'));
+    warnings.push('检测到 GPT/大肥鱼 串味词：' + bleedHits.matched.join('、'));
+  }
+  if (leakHits.total > 0) {
+    warnings.push('正文泄露了内部打分/自检过程，直接判 0 分：' + leakHits.matched.join('、'));
   }
 
   // 7. 过度表情堆砌检测
